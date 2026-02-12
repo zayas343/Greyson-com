@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Greyson's Spaceship Adventure</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    body {
+      margin:0; background:#000; overflow:hidden; height:100vh;
+      display:flex; align-items:center; justify-content:center;
+      font-family:'Orbitron',sans-serif; touch-action:none; user-select:none;
+    }
+    canvas { image-rendering: crisp-edges; touch-action:none; display:block; }
+    button {
+      font-family:'Orbitron',sans-serif; cursor:pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const W_BASE = 390, H_BASE = 700;
+const GRAVITY = 0.28;
+const THRUST  = -6.2;
+const MAX_VY  = 8;
+const SHIP_R  = 18;
+
+// ── Beautiful animated background ───────────────────────────────
+function drawBackground(ctx, W, H, time, stars, nebulae) {
+  // Deep space gradient with subtle color shift
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0a0022');
+  grad.addColorStop(0.4, '#1a0033');
+  grad.addColorStop(0.7, '#2a0044');
+  grad.addColorStop(1, '#0d001a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Nebula clouds (slow moving, soft glow)
+  nebulae.forEach(n => {
+    const ng = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r * 1.4);
+    ng.addColorStop(0, `hsla(${n.hue}, 70%, 40%, ${n.op})`);
+    ng.addColorStop(0.6, `hsla(${n.hue + 20}, 60%, 30%, ${n.op*0.4})`);
+    ng.addColorStop(1, 'transparent');
+    ctx.fillStyle = ng;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Twinkling stars
+  stars.forEach(s => {
+    const brightness = 0.6 + 0.4 * Math.sin(time * 0.001 + s.phase);
+    ctx.globalAlpha = brightness;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+// ── Simplified ship painters (placeholder shapes + colors) ──────
+function paintChloe(ctx, r) {   // pinkish cute interceptor
+  ctx.fillStyle = '#ff88cc';
+  ctx.beginPath(); ctx.ellipse(0, 0, r*0.9, r*1.6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffddff'; ctx.beginPath(); ctx.arc(0, -r*0.6, r*0.35, 0, Math.PI*2); ctx.fill();
+}
+
+function paintTyler(ctx, r) {   // blue bold fighter
+  ctx.fillStyle = '#4488ff';
+  ctx.beginPath(); ctx.moveTo(0, -r*1.4); ctx.lineTo(r*0.8, r*0.8); ctx.lineTo(-r*0.8, r*0.8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#aaccff'; ctx.beginPath(); ctx.arc(0, -r*0.9, r*0.4, 0, Math.PI*2); ctx.fill();
+}
+
+function paintGreyson(ctx, r) { // silver/grey hero ship
+  ctx.fillStyle = '#cccccc';
+  ctx.beginPath(); ctx.moveTo(0, -r*1.6); ctx.lineTo(r*0.7, r*0.6); ctx.lineTo(-r*0.7, r*0.6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -r*1.0, r*0.45, 0, Math.PI*2); ctx.fill();
+}
+
+function paintPeyton(ctx, r) {  // green speedy scout
+  ctx.fillStyle = '#44ff88';
+  ctx.beginPath(); ctx.ellipse(0, 0, r*1.1, r*0.7, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#aaffcc'; ctx.beginPath(); ctx.arc(0, -r*0.3, r*0.4, 0, Math.PI*2); ctx.fill();
+}
+
+const SKIN_PAINTERS = {
+  chloe:   paintChloe,
+  tyler:   paintTyler,
+  greyson: paintGreyson,
+  peyton:  paintPeyton
+};
+
+const SKINS = [
+  {id: "chloe",   name: "CHLOE",   lvl: 0},
+  {id: "tyler",   name: "TYLER",   lvl: 10},
+  {id: "greyson", name: "GREYSON", lvl: 20},
+  {id: "peyton",  name: "PEYTON",  lvl: 30}
+];
+
+function drawShip(ctx, skinId, x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const painter = SKIN_PAINTERS[skinId] |​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​​
